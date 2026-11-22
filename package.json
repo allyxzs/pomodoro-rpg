@@ -1,0 +1,13 @@
+{
+  "name": "pomodoro-rpg",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Um farol, um guardião e uma batalha travada em ciclos de foco.",
+  "scripts": {
+    "dev": "node scripts/site.mjs",
+    "build": "node scripts/site.mjs --build"
+  },
+  "engines": {"node": ">=18"},
+  "dependencies": {"react": "18.3.1", "react-dom": "18.3.1"}
+}
