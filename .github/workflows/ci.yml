@@ -1,0 +1,47 @@
+name: CI
+
+on:
+  push:
+    branches: ["main"]
+  pull_request:
+    branches: ["main"]
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        node-version: ["20", "22"]
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js ${{ matrix.node-version }}
+        uses: actions/setup-node@v4
+        with:
+          node-version: ${{ matrix.node-version }}
+
+      - name: Instalar dependências
+        run: npm ci
+
+      - name: Lint (node --check)
+        run: npm run lint
+
+      - name: Testes (runner nativo do Node, zero dependências)
+        run: npm test
+
+      - name: Build estático
+        run: npm run build
+
+      - name: Smoke test HTTP dos arquivos servidos
+        run: |
+          python3 -m http.server 8000 --bind 127.0.0.1 --directory dist &
+          SRV=$!
+          trap "kill $SRV" EXIT
+          sleep 1
+          for f in index.html style.css farol.svg LICENSE src/app.js src/game.js src/sea.js vendor/react.js vendor/react-dom.js vendor/react-LICENSE.txt vendor/react-dom-LICENSE.txt; do
+            curl -fsS -o /dev/null "http://127.0.0.1:8000/$f" || { echo "FALHOU: $f"; exit 1; }
+            echo "OK 200: $f"
+          done
