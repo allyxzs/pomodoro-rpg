@@ -1,13 +1,21 @@
 {
-  "name": "pomodoro-rpg",
-  "version": "1.0.0",
-  "private": true,
-  "type": "module",
-  "description": "Um farol, um guardião e uma batalha travada em ciclos de foco.",
-  "scripts": {
-    "dev": "node scripts/site.mjs",
-    "build": "node scripts/site.mjs --build"
+  "dependencies": {
+    "react": "18.3.1",
+    "react-dom": "18.3.1"
   },
-  "engines": {"node": ">=18"},
-  "dependencies": {"react": "18.3.1", "react-dom": "18.3.1"}
+  "description": "Um farol, um guardião e uma batalha travada em ciclos de foco.",
+  "engines": {
+    "node": ">=18"
+  },
+  "license": "MIT",
+  "name": "pomodoro-rpg",
+  "private": true,
+  "scripts": {
+    "build": "node scripts/site.mjs --build",
+    "dev": "node scripts/site.mjs",
+    "lint": "node --check scripts/site.mjs && node --check src/app.js && node --check src/game.js && node --check src/sea.js && node --check tests/game.test.mjs && node --check tests/site.test.mjs",
+    "test": "node --test tests/*.test.mjs"
+  },
+  "type": "module",
+  "version": "1.1.0"
 }

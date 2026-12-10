@@ -22,7 +22,7 @@ function Scene({s}) {
 }
 function App() {
   const [s,set]=useState(null),[now,setNow]=useState(Date.now),[error,warn]=useState('');
-  const live=useRef(null), writer=useRef(false);
+  const live=useRef(null), writer=useRef(false), hideTimer=useRef(null);
   function publish(next) {
     if(!writer.current || next===live.current)return;
     live.current=next;set(next);
@@ -36,8 +36,25 @@ function App() {
   useEffect(()=>{
     let stop, timer, active=true;
     function tick(){const time=Date.now();publish(settle(live.current,time));setNow(time);}
-    function hide(){if(document.hidden)act('hide');else tick();}
-    function leave(){act('hide');}
+    function scheduleHide(){
+      // A penalidade só vale para ocultar a aba de verdade. Recarregar ou
+      // fechar a página dispara visibilitychange antes do unload: adiar a
+      // cobrança e cancelá-la no pagehide evita cobrar −10 HP de quem só
+      // recarregou — o prazo salvo em localStorage reconcilia na volta.
+      if(hideTimer.current) return;
+      hideTimer.current=setTimeout(()=>{hideTimer.current=null;act('hide');},1500);
+    }
+    function hide(){
+      if(document.hidden){if(live.current?.phase==='focus')scheduleHide();}
+      else{if(hideTimer.current){clearTimeout(hideTimer.current);hideTimer.current=null;}tick();}
+    }
+    function leave(){
+      // Fechar ou recarregar a aba não cobra HP e não precisa gravar nada:
+      // cada ação e cada virada de ciclo já publica o estado (com o `end`)
+      // em localStorage, e é ele que reconcilia o relógio no retorno.
+      // Só cancela a penalidade adiada, se houver.
+      if(hideTimer.current){clearTimeout(hideTimer.current);hideTimer.current=null;}
+    }
     async function own(lock) {
       if(!active)return;
       if(!lock){warn('Outra aba está com o farol. Feche-a e recarregue esta página para assumir o turno.');return;}
@@ -47,7 +64,8 @@ function App() {
         const raw=localStorage.getItem(key);
         if(raw){const old=JSON.parse(raw);if(!valid(old))throw Error();initial=old;}
       }catch{warn('Não foi possível ler o progresso anterior. Esta sessão começa com um novo guardião.');}
-      publish(move(initial,document.hidden?'hide':'tick',Date.now()));
+      publish(move(initial,'tick',Date.now()));
+      if(document.hidden && live.current?.phase==='focus') scheduleHide();
       timer=setInterval(tick,250);
       document.addEventListener('visibilitychange',hide);
       window.addEventListener('pagehide',leave);
@@ -55,7 +73,7 @@ function App() {
     }
     if(navigator.locks) navigator.locks.request(key,{ifAvailable:true},own).catch(()=>warn('Não foi possível abrir o jogo. Recarregue a página usando localhost ou HTTPS.'));
     else warn('Abra o jogo em localhost ou HTTPS em um navegador com suporte a Web Locks.');
-    return ()=>{active=false;clearInterval(timer);document.removeEventListener('visibilitychange',hide);window.removeEventListener('pagehide',leave);stop?.();writer.current=false;};
+    return ()=>{active=false;clearInterval(timer);if(hideTimer.current)clearTimeout(hideTimer.current);document.removeEventListener('visibilitychange',hide);window.removeEventListener('pagehide',leave);stop?.();writer.current=false;};
   },[]);
   const time = s ? clock(Math.ceil(remaining(s,now)/1000)) : '';
   useEffect(()=>{document.title=s?.end?time+' · '+names[s.phase]+' | Pomodoro RPG':'Pomodoro RPG · Farol da Vigília';},[time,s?.phase]);
@@ -80,7 +98,7 @@ function App() {
           s.phase==='focus'&&button('Pausar (−10 HP)',()=>act('pause'),{className:'primary'}),
           s.phase==='down'&&button('Reacender farol',()=>act('revive'),{className:'primary'}),
           ['restReady','break'].includes(s.phase)&&button('Pular descanso',()=>act('skip'))),
-        h('p',{className:'tip'},s.phase==='down'?'Sua experiência e suas vitórias estão guardadas.':'Pausar ou sair da aba durante o foco custa 10 HP e interrompe o relógio.'))),
+        h('p',{className:'tip'},s.phase==='down'?'Sua experiência e suas vitórias estão guardadas.':'Pausar ou ocultar a aba durante o foco custa 10 HP e interrompe o relógio. Recarregar não cobra HP.'))),
     h('section',{className:'journal'},h('div',{className:'spread'},h('h2',null,'Diário de bordo'),h('span',null,s.cycles+' ciclos · '+s.wins+' vitórias · '+s.xp+' XP')),
       h('ol',{'aria-live':'polite'},s.notes.map((n,i)=>h('li',{key:i},n)))),
     h('details',null,h('summary',null,'Regras da vigília'),h('p',null,'Cada minuto de um ciclo concluído rende 1 XP. O ataque causa o mesmo valor em dano, mais 5 por nível acima do primeiro. A cada 100 XP você sobe de nível. Derrotar um chefe rende mais 40 XP.'),
